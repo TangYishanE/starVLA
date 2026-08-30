@@ -25,7 +25,7 @@ import time
 import numpy as np
 from PIL import Image
 
-from examples.simBenchmarks.RoboChallenge_table30v2.eval_files.model2robochallenge_interface import (
+from examples.realRobots.RoboChallenge_table30v2.eval_files.model2robochallenge_interface import (
     ROBOT_SPECS,
     RoboChallengePolicy,
 )

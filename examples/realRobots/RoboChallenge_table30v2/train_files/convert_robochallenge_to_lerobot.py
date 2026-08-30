@@ -208,6 +208,7 @@ def convert_task(raw_root: Path, task: str, out_root: Path,
     width, height, _ = _video_meta(first_video)
 
     state_dim, action_dim = 7, 8  # single-arm convention
+    episodes_per_chunk = 1000
 
     info = {
         "codebase_version": "v2.1",
@@ -217,7 +218,7 @@ def convert_task(raw_root: Path, task: str, out_root: Path,
         "total_tasks": 1,
         "total_videos": 0,
         "total_chunks": 1,
-        "chunks_size": 1000,
+        "chunks_size": episodes_per_chunk,
         "fps": fps,
         "splits": {"train": "0:0"},
         "data_path": "data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.parquet",
@@ -285,13 +286,15 @@ def convert_task(raw_root: Path, task: str, out_root: Path,
         if not ok:
             continue
 
-        # Write parquet & link videos
-        df = out_task / f"data/chunk-000/episode_{new_ep_idx:06d}.parquet"
+        # Write parquet & link videos.  LeRobot derives the chunk directory
+        # from ``episode_index // chunks_size`` when reading the metadata.
+        episode_chunk = new_ep_idx // episodes_per_chunk
+        df = out_task / f"data/chunk-{episode_chunk:03d}/episode_{new_ep_idx:06d}.parquet"
         _write_parquet(df, state, action, ts, episode_index=new_ep_idx,
                        task_index=0, global_offset=total_frames)
         for raw_name, cam_key in CAMERAS[robot]:
             mp4 = src_dir / "videos" / raw_name
-            dst = out_task / f"videos/chunk-000/observation.images.{cam_key}/episode_{new_ep_idx:06d}.mp4"
+            dst = out_task / f"videos/chunk-{episode_chunk:03d}/observation.images.{cam_key}/episode_{new_ep_idx:06d}.mp4"
             _link_video(mp4, dst)
 
         episodes_meta_lines.append(json.dumps({
@@ -310,6 +313,7 @@ def convert_task(raw_root: Path, task: str, out_root: Path,
     info["total_episodes"] = new_ep_idx
     info["total_frames"]   = total_frames
     info["total_videos"]   = new_ep_idx * len(CAMERAS[robot])
+    info["total_chunks"]   = (new_ep_idx + episodes_per_chunk - 1) // episodes_per_chunk
     info["splits"]["train"] = f"0:{new_ep_idx}"
     (out_task / "meta/info.json").write_text(json.dumps(info, indent=4))
 

@@ -3,7 +3,13 @@
 # with Qwen3VL-OFT. Run from the repo root inside the `starVLA` conda env.
 set -euo pipefail
 
-if [[ "${CONDA_DEFAULT_ENV:-}" != "starVLA_dev" ]]; then
+if [[ -n "${STARVLA_ENV:-}" ]]; then
+  if [[ ! -x "${STARVLA_ENV}/bin/python" ]]; then
+    echo "STARVLA_ENV does not contain bin/python: ${STARVLA_ENV}" >&2
+    exit 1
+  fi
+  export PATH="${STARVLA_ENV}/bin:${PATH}"
+elif [[ "${CONDA_DEFAULT_ENV:-}" != "starVLA_dev" ]]; then
   source "$(conda info --base)/etc/profile.d/conda.sh"
   conda activate starVLA_dev
 fi
@@ -11,8 +17,9 @@ fi
 # DeepSpeed needs a real nvcc. The login-node stub at $HOME/.local/bin/nvcc is
 # not enough — point CUDA_HOME at the cluster CUDA 12.2 toolkit and prepend its
 # bin to PATH.
-export CUDA_HOME=${CUDA_HOME:-/cm/shared/apps/cuda12.2/toolkit/12.2.2}
-export PATH=${CUDA_HOME}/bin:${PATH}
+if [[ -n "${CUDA_HOME:-}" && -x "${CUDA_HOME}/bin/nvcc" ]]; then
+  export PATH="${CUDA_HOME}/bin:${PATH}"
+fi
 
 # How many GPUs to use; defaults to all visible.
 NUM_GPUS=${NUM_GPUS:-$(python -c "import torch;print(torch.cuda.device_count())")}
